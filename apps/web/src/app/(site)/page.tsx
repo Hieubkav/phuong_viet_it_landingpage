@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
+import { preloadQuery } from "convex/nextjs";
+import type { Preloaded } from "convex/react";
+import { api } from "@pv-erp/backend/convex/_generated/api";
 import LandingPageClient from "./landing-page.client";
+
+export const dynamic = "force-dynamic";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://pv-erp.com").replace(/\/$/, "");
 const siteTitle = "PV-ERP | Giải pháp ERP Odoo tại Cần Thơ & DBSCL";
@@ -44,6 +49,21 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Page() {
-  return <LandingPageClient />;
+export default async function Page() {
+  const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL ?? process.env.CONVEX_URL;
+  let preloadedHomepage: Preloaded<typeof api.homepage.getHomepage> | null = null;
+
+  if (convexUrl) {
+    try {
+      preloadedHomepage = await preloadQuery(
+        api.homepage.getHomepage,
+        { slug: "home" },
+        { url: convexUrl },
+      );
+    } catch (error) {
+      console.error("Failed to preload homepage data from Convex:", error);
+    }
+  }
+
+  return <LandingPageClient preloadedHomepage={preloadedHomepage} />;
 }

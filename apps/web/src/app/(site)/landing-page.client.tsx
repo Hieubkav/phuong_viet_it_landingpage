@@ -2,7 +2,8 @@
 
 import { HOME_BLOCK_KINDS, cloneHomeBlockTemplate } from "@pv-erp/shared/home-block-templates";
 import { useMemo } from "react";
-import { useQuery } from "convex/react";
+import { usePreloadedQuery, useQuery } from "convex/react";
+import type { Preloaded } from "convex/react";
 import { api } from "@pv-erp/backend/convex/_generated/api";
 import SectionAnchor from "@/components/layout/SectionAnchor";
 import HeroSection from "@/components/sections/HeroSection";
@@ -76,16 +77,29 @@ function getAnchorId(block: HomepageBlock): string | undefined {
   return source ? slugify(source.trim()) : undefined;
 }
 
-export default function LandingPageClient() {
-  const homepage = useQuery(api.homepage.getHomepage, { slug: "home" });
+type HomepageData = {
+  blocks?: ReadonlyArray<HomepageBlock>;
+};
 
+type LandingPageClientProps = {
+  preloadedHomepage?: Preloaded<typeof api.homepage.getHomepage> | null;
+};
+
+function LandingPageContent({ homepage }: { homepage: HomepageData | undefined }) {
   const contentBlocks = useMemo(() => {
-    const blocks = (homepage?.blocks ?? []) as HomepageBlock[];
-    if (!homepage || blocks.length === 0) {
+    if (homepage === undefined) {
+      return null;
+    }
+    const blocks = (homepage.blocks ?? []) as HomepageBlock[];
+    if (blocks.length === 0) {
       return FALLBACK_BLOCKS;
     }
     return blocks;
   }, [homepage]);
+
+  if (contentBlocks === null) {
+    return <div className="min-h-screen bg-white" aria-busy="true" />;
+  }
 
   return (
     <>
@@ -114,4 +128,26 @@ export default function LandingPageClient() {
       })}
     </>
   );
+}
+
+function PreloadedLandingPage({
+  preloadedHomepage,
+}: {
+  preloadedHomepage: Preloaded<typeof api.homepage.getHomepage>;
+}) {
+  const homepage = usePreloadedQuery(preloadedHomepage);
+  return <LandingPageContent homepage={homepage} />;
+}
+
+function ClientLandingPage() {
+  const homepage = useQuery(api.homepage.getHomepage, { slug: "home" });
+  return <LandingPageContent homepage={homepage} />;
+}
+
+export default function LandingPageClient({ preloadedHomepage }: LandingPageClientProps) {
+  if (preloadedHomepage) {
+    return <PreloadedLandingPage preloadedHomepage={preloadedHomepage} />;
+  }
+
+  return <ClientLandingPage />;
 }
